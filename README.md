@@ -24,4 +24,5 @@ rejects it on a second check. It also rejects `@[implemented_by]` and `@[extern]
 would make the running model differ from the proven one. Lean files outside `model/Ledger/` are not checked.
 
 The Rust tests send random requests to both the Rust core and the Lean model, and fail
-when any result or state differs. The failure prints the shortest sequence it could find.
+when any result or state differs. The failure prints the shortest sequence it could find. Run them with
+`mise run rust:test`: `cargo test` alone does not rebuild the model after a change.

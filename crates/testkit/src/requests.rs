@@ -8,13 +8,14 @@ use proptest::{collection::vec, prelude::*, sample::Index};
 ///
 /// Few users, accounts and keys make requests meet each other often. Some steps
 /// repeat an earlier request exactly, or reuse its key for another command.
+/// Some sequences start with balances close to the 64-bit limits.
 pub fn requests() -> impl Strategy<Value = Vec<Request>> {
-    (proptest::bool::weighted(0.8), vec(step(), 1..50)).prop_map(|(with_accounts, steps)| {
-        let mut requests = if with_accounts {
-            open_accounts()
-        } else {
-            Vec::new()
-        };
+    let start = prop_oneof![
+        1 => Just(Vec::new()),
+        4 => Just(open_accounts()),
+        3 => Just(near_the_limits()),
+    ];
+    (start, vec(step(), 1..50)).prop_map(|(mut requests, steps)| {
         for (number, step) in steps.into_iter().enumerate() {
             let request = match step {
                 Step::New(actor, command) => Request {
@@ -31,7 +32,10 @@ pub fn requests() -> impl Strategy<Value = Vec<Request>> {
                         command,
                     }
                 }
-                Step::Retry(_) | Step::ReuseKey(..) => continue,
+                Step::ReuseKeyWithChange(index) if !requests.is_empty() => {
+                    changed(index.get(&requests))
+                }
+                Step::Retry(_) | Step::ReuseKey(..) | Step::ReuseKeyWithChange(_) => continue,
             };
             requests.push(request);
         }
@@ -64,18 +68,59 @@ fn open_accounts() -> Vec<Request> {
     ACCOUNTS.into_iter().enumerate().map(open).collect()
 }
 
+/// Transfer 1 can no longer be reversed, because its source, account 2, is full.
+/// Account 1 can send exactly one more unit.
+fn near_the_limits() -> Vec<Request> {
+    let mut requests = open_accounts();
+    for (number, (source, destination, amount)) in [(0, 2, 10), (2, 3, 10), (1, 2, i64::MAX)]
+        .into_iter()
+        .enumerate()
+    {
+        requests.push(Request {
+            actor: ACCOUNTS[source as usize].0,
+            key: key(&format!("fill-{number}")),
+            command: Command::PostTransfer {
+                source: AccountId(source),
+                destination: AccountId(destination),
+                amount,
+            },
+        });
+    }
+    requests
+}
+
 #[derive(Clone, Debug)]
 enum Step {
     New(Actor, Command),
     Retry(Index),
     /// Without an actor, the earlier request's actor reuses its own key.
     ReuseKey(Index, Option<Actor>, Command),
+    ReuseKeyWithChange(Index),
+}
+
+/// The same request with one small difference, which must be a conflict.
+fn changed(request: &Request) -> Request {
+    let mut request = request.clone();
+    match &mut request.command {
+        Command::OpenAccount { currency, .. } => {
+            let other = if currency.as_str() == "EUR" {
+                "USD"
+            } else {
+                "EUR"
+            };
+            *currency = Currency::parse(other).expect("the currency is valid");
+        }
+        Command::PostTransfer { amount, .. } => *amount ^= 1,
+        Command::ReverseTransfer { transfer } => transfer.0 ^= 1,
+    }
+    request
 }
 
 fn step() -> impl Strategy<Value = Step> {
     prop_oneof![
         12 => action().prop_map(|(actor, command)| Step::New(actor, command)),
         2 => any::<Index>().prop_map(Step::Retry),
+        1 => any::<Index>().prop_map(Step::ReuseKeyWithChange),
         1 => (any::<Index>(), proptest::option::of(actor()), action())
             .prop_map(|(index, actor, (_, command))| Step::ReuseKey(index, actor, command)),
     ]
@@ -86,7 +131,16 @@ fn action() -> impl Strategy<Value = (Actor, Command)> {
     prop_oneof![
         2 => (user(), open(RequestedKind::Customer)),
         1 => (operator(), open(RequestedKind::System)),
-        10 => fitting_transfer(),
+        9 => fitting_transfer(),
+        // Takes account 1 to its limit and over it, after `near_the_limits`.
+        1 => (3..5u32, 1..=2i64).prop_map(|(destination, amount)| (
+            ACCOUNTS[1].0,
+            Command::PostTransfer {
+                source: AccountId(1),
+                destination: AccountId(destination),
+                amount,
+            },
+        )),
         2 => (user(), transfer()),
         2 => (operator(), transfer()),
         5 => (operator(), reversal()),
@@ -148,7 +202,8 @@ fn reversal() -> impl Strategy<Value = Command> {
 
 fn amount() -> impl Strategy<Value = i64> {
     prop_oneof![
-        12 => 1..=100i64,
+        9 => 1..=100i64,
+        3 => 1..=2i64,
         1 => -2..=0i64,
         1 => i64::MAX - 2..=i64::MAX,
         1 => Just(i64::MIN),

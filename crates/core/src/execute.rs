@@ -9,7 +9,8 @@ use crate::types::{
 ///
 /// A caller that loads only a part must include the record for the request's
 /// key, the accounts and the transfer that the command names, the accounts of
-/// that transfer, and any reversal of it.
+/// that transfer, and any reversal of it. It must always set both counts for the
+/// whole ledger, because new accounts and transfers get their numbers from them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub accounts: BTreeMap<AccountId, Account>,
@@ -170,23 +171,26 @@ impl State {
     ///
     /// # Panics
     ///
-    /// If the event was not decided from this state.
+    /// If the event was not decided from this state or was already applied, or
+    /// if no numbers are left.
     pub fn apply(&mut self, request: &Request, event: &Event) {
         match event {
             Event::AccountOpened { id, kind, currency } => {
+                assert_eq!(id.0, self.account_count, "the event was already applied");
                 let account = Account {
                     kind: *kind,
                     currency: currency.clone(),
                     balance: 0,
                 };
                 self.accounts.insert(*id, account);
-                self.account_count += 1;
+                self.account_count = next(self.account_count);
             }
             Event::TransferPosted { id, transfer } => {
+                assert_eq!(id.0, self.transfer_count, "the event was already applied");
                 self.add_to_balance(transfer.source, -transfer.amount);
                 self.add_to_balance(transfer.destination, transfer.amount);
                 self.transfers.insert(*id, transfer.clone());
-                self.transfer_count += 1;
+                self.transfer_count = next(self.transfer_count);
             }
         }
         let record = Record {
@@ -206,5 +210,32 @@ impl State {
             .balance
             .checked_add(amount)
             .expect("the event was decided from this state");
+    }
+}
+
+fn next(count: u32) -> u32 {
+    // Going back to 0 would replace the first account or transfer.
+    count.checked_add(1).expect("there are numbers left")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{Currency, OperatorId};
+
+    #[test]
+    #[should_panic(expected = "the event was already applied")]
+    fn an_event_is_applied_only_once() {
+        let request = Request {
+            actor: Actor::Operator(OperatorId(0)),
+            key: IdempotencyKey::parse("key").unwrap(),
+            command: Command::OpenAccount {
+                kind: RequestedKind::System,
+                currency: Currency::parse("EUR").unwrap(),
+            },
+        };
+        let mut state = State::default();
+        let event = execute(&mut state, &request).unwrap();
+        state.apply(&request, &event);
     }
 }

@@ -2,7 +2,10 @@ use std::{
     env,
     io::{BufRead, BufReader, Write},
     path::PathBuf,
-    process::{Child, ChildStdin, ChildStdout, Command as Process, Stdio},
+    process::{self, Child, ChildStdin, Stdio},
+    sync::mpsc::{self, Receiver, RecvTimeoutError},
+    thread,
+    time::Duration,
 };
 
 use ledger_core::{
@@ -29,11 +32,14 @@ impl Outcome {
     }
 }
 
+/// How long the model may take for one answer. It normally takes microseconds.
+const PATIENCE: Duration = Duration::from_secs(30);
+
 /// The Lean model, running as a separate process.
 pub struct Model {
-    process: Child,
-    input: Option<ChildStdin>,
-    output: BufReader<ChildStdout>,
+    process: Process,
+    /// Whether every request so far got an answer.
+    healthy: bool,
 }
 
 impl Model {
@@ -43,6 +49,49 @@ impl Model {
     ///
     /// If the model has not been built. `mise run model:build` builds it.
     pub fn start() -> Self {
+        Self {
+            process: Process::start(),
+            healthy: true,
+        }
+    }
+
+    /// Goes back to an empty ledger, in a new process if the last one failed.
+    pub fn reset(&mut self) {
+        if !self.healthy {
+            *self = Self::start();
+        }
+        self.process.send(&json!("reset"));
+    }
+
+    /// # Panics
+    ///
+    /// If the model stops, takes too long or replies with something unexpected.
+    pub fn execute(&mut self, request: &Request) -> Outcome {
+        self.healthy = false;
+        self.process.send(&request_to_json(request));
+        let line = match self.process.replies.recv_timeout(PATIENCE) {
+            Ok(line) => line,
+            Err(RecvTimeoutError::Timeout) => panic!("the model hangs at {request:?}"),
+            Err(RecvTimeoutError::Disconnected) => panic!("the model stopped at {request:?}"),
+        };
+        let reply = serde_json::from_str(&line)
+            .unwrap_or_else(|error| panic!("the model replied with {line:?}: {error}"));
+        let outcome =
+            outcome_from_json(&reply).unwrap_or_else(|| panic!("the model replied with {line:?}"));
+        self.healthy = true;
+        outcome
+    }
+}
+
+struct Process {
+    child: Child,
+    input: ChildStdin,
+    /// Lines from the model, read by a thread so that waiting can end.
+    replies: Receiver<String>,
+}
+
+impl Process {
+    fn start() -> Self {
         let path = env::var_os("LEDGER_MODEL").map_or_else(
             || {
                 PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -50,7 +99,7 @@ impl Model {
             },
             PathBuf::from,
         );
-        let mut process = Process::new(&path)
+        let mut child = process::Command::new(&path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -60,42 +109,33 @@ impl Model {
                     path.display()
                 )
             });
-        let input = process.stdin.take();
-        let output = BufReader::new(process.stdout.take().expect("stdout is piped"));
+        let input = child.stdin.take().expect("stdin is piped");
+        let output = BufReader::new(child.stdout.take().expect("stdout is piped"));
+        let (sender, replies) = mpsc::channel();
+        thread::spawn(move || {
+            for line in output.lines().map_while(Result::ok) {
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        });
         Self {
-            process,
+            child,
             input,
-            output,
+            replies,
         }
     }
 
-    /// Goes back to an empty ledger.
-    pub fn reset(&mut self) {
-        self.send(&json!("reset"));
-    }
-
-    pub fn execute(&mut self, request: &Request) -> Outcome {
-        self.send(&request_to_json(request));
-        let mut line = String::new();
-        self.output
-            .read_line(&mut line)
-            .expect("the model can be read");
-        assert!(!line.is_empty(), "the model stopped at {request:?}");
-        let reply = serde_json::from_str(&line).expect("the model replies with JSON");
-        outcome_from_json(&reply).unwrap_or_else(|| panic!("unexpected model reply: {line}"))
-    }
-
     fn send(&mut self, message: &Value) {
-        let input = self.input.as_mut().expect("stdin is open until drop");
-        writeln!(input, "{message}").expect("the model accepts input");
+        // A model that stopped is reported when its answer is missing.
+        let _ = writeln!(self.input, "{message}");
     }
 }
 
-impl Drop for Model {
+impl Drop for Process {
     fn drop(&mut self) {
-        // The model exits at the end of its input.
-        drop(self.input.take());
-        let _ = self.process.wait();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
