@@ -1,0 +1,21 @@
+# rust-api
+
+A double-entry ledger API in Rust, with its rules modeled and proven in Lean 4.
+The [milestone 1 spec](https://github.com/flpdorea/rust-api/issues/1) describes the goal and the laws.
+
+- `crates/core`: the ledger rules, without HTTP or storage.
+- `crates/api`: the HTTP server.
+- `model`: the Lean model and its proofs.
+
+## Development
+
+[mise](https://mise.jdx.dev) installs the pinned Rust and Lean toolchains:
+
+```bash
+mise install
+mise run check               # every check that CI runs
+cargo run -p ledger-api      # http://127.0.0.1:4600/health, or set PORT
+```
+
+`mise run check:lean` also fails when a proof uses `sorry` or an axiom other than
+`propext`, `Classical.choice` and `Quot.sound`.
