@@ -8,7 +8,13 @@ run = "cargo fmt --all --check"
 [tasks."rust:clippy"]
 run = "cargo clippy --workspace --all-targets --locked -- -D warnings"
 
+[tasks."model:build"]
+description = "Build the Lean model that the Rust tests compare against"
+dir = "model"
+run = "lake build ledger-model"
+
 [tasks."rust:test"]
+depends = ["model:build"]
 run = "cargo test --workspace --locked"
 
 [tasks."check:rust"]
@@ -17,9 +23,11 @@ depends = ["rust:fmt", "rust:clippy", "rust:test"]
 
 [tasks."check:lean"]
 description = "Build the Lean model and check its proofs"
+# Two builds of the same program at once can fail.
+depends = ["model:build"]
 dir = "model"
 run = [
-  "lake build --wfail Ledger axiom-check",
+  "lake build --wfail Ledger ledger-model axiom-check",
   "bash scripts/check-proofs.sh Ledger Ledger.allLaws Ledger.AllLaws",
   "bash scripts/test-check-proofs.sh",
 ]
