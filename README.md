@@ -19,4 +19,5 @@ cargo run -p ledger-api      # http://127.0.0.1:4600/health, or set PORT
 
 `mise run check:lean` also fails when a proof in `model/Ledger/` uses `sorry` or an
 axiom other than `propext`, `Classical.choice` and `Quot.sound`, or when Lean's kernel
-rejects it on a second check. Lean files outside `model/Ledger/` are not checked.
+rejects it on a second check. It also rejects `@[implemented_by]` and `@[extern]`, which
+would make the running model differ from the proven one. Lean files outside `model/Ledger/` are not checked.

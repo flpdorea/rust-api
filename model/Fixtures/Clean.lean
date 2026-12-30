@@ -10,3 +10,6 @@ theorem Fixtures.Clean.sumAppend (xs ys : List Int) :
 
 theorem Fixtures.Clean.functions (f g : Int → Int) (h : ∀ x, f x = g x) : f = g :=
   funext h
+
+/-- A statement that nothing here proves. -/
+def Fixtures.Clean.Claim : Prop := ∀ a b : Int, a + b = b + a

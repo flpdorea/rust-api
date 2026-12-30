@@ -3,13 +3,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-lake build Fixtures
+lake build Fixtures axiom-check
 
-check() { bash scripts/check-proofs.sh "$1" 2>&1; }
+check() { bash scripts/check-proofs.sh "$@" 2>&1; }
 
+# rejects <module> <expected message> [<theorem> <statement>]
 rejects() {
   local output
-  if output=$(check "$1"); then
+  if output=$(check "$1" "${@:3}"); then
     echo "FAIL: $1 was accepted"
     return 1
   fi
@@ -37,6 +38,10 @@ rejects Fixtures.NativeDecide "depends on .*native_decide" & pids+=($!)
 rejects Fixtures.Nested "depends on .*sorryAx" & pids+=($!)
 rejects Fixtures.SkipKernel "leanchecker found a problem in Fixtures.SkipKernel" & pids+=($!)
 rejects Fixtures.ExitOnLoad "depends on .*Fixtures.ExitOnLoad.assumed" & pids+=($!)
+rejects Fixtures.ImplementedBy "identity runs Fixtures.ImplementedBy.other" & pids+=($!)
+rejects Fixtures.Extern "use @\[extern\]" & pids+=($!)
+rejects Fixtures.Clean "there is no theorem" Fixtures.Clean.missing Fixtures.Clean.Claim & pids+=($!)
+rejects Fixtures.Clean "does not prove" Fixtures.Clean.excludedMiddle Fixtures.Clean.Claim & pids+=($!)
 
 status=0
 for pid in "${pids[@]}"; do wait "$pid" || status=1; done
