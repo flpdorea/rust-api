@@ -4,6 +4,17 @@ use ledger_core::{
 };
 use proptest::{collection::vec, prelude::*, sample::Index};
 
+/// Runs a test on this many sequences, and shortens a failing one well.
+///
+/// By default fewer cases would also mean fewer attempts at shortening.
+pub fn config(cases: u32) -> ProptestConfig {
+    let default = ProptestConfig::with_cases(cases);
+    ProptestConfig {
+        max_shrink_iters: default.max_shrink_iters.min(1000),
+        ..default
+    }
+}
+
 /// Sequences of requests that reach every rule of the ledger.
 ///
 /// Few users, accounts and keys make requests meet each other often. Some steps

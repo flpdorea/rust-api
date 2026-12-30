@@ -4,4 +4,4 @@ mod model;
 mod requests;
 
 pub use model::{Model, Outcome};
-pub use requests::requests;
+pub use requests::{config, requests};

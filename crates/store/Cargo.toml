@@ -1,0 +1,19 @@
+[package]
+name = "ledger-store"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+ledger-core = { path = "../core" }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+thiserror = "2.0.27"
+
+[dev-dependencies]
+ledger-testkit = { path = "../testkit" }
+proptest = "1.12.0"
+tempfile = "3.27.0"
+
+[lints]
+workspace = true
