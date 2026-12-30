@@ -1,0 +1,16 @@
+Law: 7. Valid commands succeed
+Bug: Customers cannot send their whole balance
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..e937490 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -147,7 +147,7 @@ fn check_may_send(actor: Actor, from: AccountKind, to: AccountKind) -> Result<()
+ 
+ /// Checks that both balances stay within their limits.
+ fn check_funds(from: &Account, to: &Account, amount: i64) -> Result<(), Error> {
+-    if from.kind != AccountKind::System && from.balance < amount {
++    if from.kind != AccountKind::System && from.balance <= amount {
+         return Err(Error::InsufficientFunds);
+     }
+     from.balance.checked_sub(amount).ok_or(Error::Overflow)?;

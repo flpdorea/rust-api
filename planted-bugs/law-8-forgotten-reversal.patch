@@ -1,0 +1,17 @@
+Law: 8. Accepted commands are remembered
+Bug: Reversals are not remembered
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..b3505cd 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -193,6 +193,9 @@ impl State {
+                 self.transfer_count = next(self.transfer_count);
+             }
+         }
++        if matches!(request.command, Command::ReverseTransfer { .. }) {
++            return;
++        }
+         let record = Record {
+             command: request.command.clone(),
+             event: event.clone(),

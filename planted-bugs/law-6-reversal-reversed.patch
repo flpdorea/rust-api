@@ -1,0 +1,16 @@
+Law: 6. Reversals are exact and unique
+Bug: A reversal can be reversed
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..04258ca 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -111,7 +111,7 @@ fn decide_reversal(state: &State, actor: Actor, id: TransferId) -> Result<Transf
+         return Err(Error::Forbidden);
+     }
+     let original = state.transfers.get(&id).ok_or(Error::TransferNotFound)?;
+-    if original.reverses.is_some() {
++    if original.reverses == Some(id) {
+         return Err(Error::IsReversal);
+     }
+     if state.transfers.values().any(|t| t.reverses == Some(id)) {

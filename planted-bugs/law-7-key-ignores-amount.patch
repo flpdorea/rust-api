@@ -1,0 +1,31 @@
+Law: 7. Valid commands succeed
+Bug: A reused key with another amount is taken for a retry
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..59084d0 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -44,7 +44,22 @@ pub fn execute(state: &mut State, request: &Request) -> Result<Event, Error> {
+ /// Decides what a request does, without changing anything.
+ pub fn decide(state: &State, request: &Request) -> Result<Decision, Error> {
+     if let Some(record) = state.records.get(&(request.actor, request.key.clone())) {
+-        return if record.command == request.command {
++        let same = match (&record.command, &request.command) {
++            (
++                Command::PostTransfer {
++                    source,
++                    destination,
++                    ..
++                },
++                Command::PostTransfer {
++                    source: a,
++                    destination: b,
++                    ..
++                },
++            ) => (source, destination) == (a, b),
++            (a, b) => a == b,
++        };
++        return if same {
+             Ok(Decision::Replay(record.event.clone()))
+         } else {
+             Err(Error::KeyConflict)

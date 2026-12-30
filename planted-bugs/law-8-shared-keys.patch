@@ -1,0 +1,17 @@
+Law: 8. Keys are per caller
+Bug: A key used by one caller answers another
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..c0d7274 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -43,7 +43,8 @@ pub fn execute(state: &mut State, request: &Request) -> Result<Event, Error> {
+ 
+ /// Decides what a request does, without changing anything.
+ pub fn decide(state: &State, request: &Request) -> Result<Decision, Error> {
+-    if let Some(record) = state.records.get(&(request.actor, request.key.clone())) {
++    let same_key = |(id, _): &(&(Actor, IdempotencyKey), &Record)| id.1 == request.key;
++    if let Some((_, record)) = state.records.iter().find(same_key) {
+         return if record.command == request.command {
+             Ok(Decision::Replay(record.event.clone()))
+         } else {

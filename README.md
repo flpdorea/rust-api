@@ -39,3 +39,7 @@ would make the running model differ from the proven one. Lean files outside `mod
 The Rust tests send random requests to both the Rust core and the Lean model, and fail
 when any result or state differs. The failure prints the shortest sequence it could find. Run them with
 `mise run rust:test`: `cargo test` alone does not rebuild the model after a change.
+
+[`planted-bugs/results.md`](planted-bugs/results.md) lists bugs that were put into the core on
+purpose, and which tests noticed them. After changing the core or its tests, run
+`mise exec -- planted-bugs/run.sh` to try them again. It takes several minutes, so CI does not run it.

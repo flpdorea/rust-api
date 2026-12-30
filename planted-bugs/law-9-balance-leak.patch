@@ -1,0 +1,20 @@
+Law: 9. Hidden accounts look missing
+Bug: Funds are checked before permission, which leaks balances
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..55f3d95 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -93,11 +93,11 @@ fn decide_transfer(
+     }
+     let from = state.account(source)?;
+     let to = state.account(destination)?;
++    check_funds(from, to, amount)?;
+     check_may_send(actor, from.kind, to.kind)?;
+     if from.currency != to.currency {
+         return Err(Error::CurrencyMismatch);
+     }
+-    check_funds(from, to, amount)?;
+     Ok(Transfer {
+         source,
+         destination,

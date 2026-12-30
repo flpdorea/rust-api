@@ -1,0 +1,18 @@
+Law: 6. Reversals are exact and unique
+Bug: A reversal moves the money in the original direction again
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..b1b6e73 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -121,8 +121,8 @@ fn decide_reversal(state: &State, actor: Actor, id: TransferId) -> Result<Transf
+     let to = state.account(original.source)?;
+     check_funds(from, to, original.amount)?;
+     Ok(Transfer {
+-        source: original.destination,
+-        destination: original.source,
++        source: original.source,
++        destination: original.destination,
+         amount: original.amount,
+         reverses: Some(id),
+     })

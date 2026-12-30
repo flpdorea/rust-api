@@ -1,0 +1,16 @@
+Law: 4. Retries change nothing
+Bug: A retry runs the command again
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..f7c21e7 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -45,7 +45,7 @@ pub fn execute(state: &mut State, request: &Request) -> Result<Event, Error> {
+ pub fn decide(state: &State, request: &Request) -> Result<Decision, Error> {
+     if let Some(record) = state.records.get(&(request.actor, request.key.clone())) {
+         return if record.command == request.command {
+-            Ok(Decision::Replay(record.event.clone()))
++            Ok(Decision::New(record.event.clone()))
+         } else {
+             Err(Error::KeyConflict)
+         };
