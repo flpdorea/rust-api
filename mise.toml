@@ -1,0 +1,29 @@
+[tools]
+rust = { version = "1.99.1", components = "rustfmt,clippy" }
+"github:leanprover/lean4" = "4.37.1"
+
+[tasks."rust:fmt"]
+run = "cargo fmt --all --check"
+
+[tasks."rust:clippy"]
+run = "cargo clippy --workspace --all-targets --locked -- -D warnings"
+
+[tasks."rust:test"]
+run = "cargo test --workspace --locked"
+
+[tasks."check:rust"]
+description = "Format, lint and test the Rust workspace"
+depends = ["rust:fmt", "rust:clippy", "rust:test"]
+
+[tasks."check:lean"]
+description = "Build the Lean model and check its proofs"
+dir = "model"
+run = [
+  "lake build --wfail",
+  "bash scripts/check-proofs.sh Ledger",
+  "bash scripts/test-check-proofs.sh",
+]
+
+[tasks.check]
+description = "Run every check"
+depends = ["check:rust", "check:lean"]

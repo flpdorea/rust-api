@@ -1,0 +1,11 @@
+name = "ledger"
+defaultTargets = ["Ledger"]
+
+[[lean_lib]]
+name = "Ledger"
+globs = ["Ledger.*"]
+
+# Inputs for scripts/test-check-proofs.sh. Not part of the model.
+[[lean_lib]]
+name = "Fixtures"
+globs = ["Fixtures.+"]
