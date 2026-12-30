@@ -1,0 +1,16 @@
+Law: 7. Valid commands succeed
+Bug: Transfers between currencies are accepted
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..5c41109 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -94,7 +94,7 @@ fn decide_transfer(
+     let from = state.account(source)?;
+     let to = state.account(destination)?;
+     check_may_send(actor, from.kind, to.kind)?;
+-    if from.currency != to.currency {
++    if from.currency != to.currency && amount < 0 {
+         return Err(Error::CurrencyMismatch);
+     }
+     check_funds(from, to, amount)?;

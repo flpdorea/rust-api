@@ -1,0 +1,16 @@
+Law: 7. Valid commands succeed
+Bug: A transfer of one unit is rejected
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..b7bb465 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -85,7 +85,7 @@ fn decide_transfer(
+     destination: AccountId,
+     amount: i64,
+ ) -> Result<Transfer, Error> {
+-    if amount <= 0 {
++    if amount <= 1 {
+         return Err(Error::AmountNotPositive);
+     }
+     if source == destination {

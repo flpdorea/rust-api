@@ -1,0 +1,16 @@
+Law: 6. Reversals are exact and unique
+Bug: A transfer can be reversed twice
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..da64616 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -114,7 +114,7 @@ fn decide_reversal(state: &State, actor: Actor, id: TransferId) -> Result<Transf
+     if original.reverses.is_some() {
+         return Err(Error::IsReversal);
+     }
+-    if state.transfers.values().any(|t| t.reverses == Some(id)) {
++    if state.transfers.values().any(|t| t.reverses == Some(id) && t.amount < 0) {
+         return Err(Error::AlreadyReversed);
+     }
+     let from = state.account(original.destination)?;

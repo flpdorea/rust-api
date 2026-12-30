@@ -1,0 +1,19 @@
+Law: 7. Valid commands succeed
+Bug: Balances cannot reach the largest 64-bit integer
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..740f94e 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -151,7 +151,10 @@ fn check_funds(from: &Account, to: &Account, amount: i64) -> Result<(), Error> {
+         return Err(Error::InsufficientFunds);
+     }
+     from.balance.checked_sub(amount).ok_or(Error::Overflow)?;
+-    to.balance.checked_add(amount).ok_or(Error::Overflow)?;
++    to.balance
++        .checked_add(amount)
++        .filter(|balance| *balance < i64::MAX)
++        .ok_or(Error::Overflow)?;
+     Ok(())
+ }
+ 

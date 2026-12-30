@@ -1,0 +1,20 @@
+Law: 3. Rejections change nothing
+Bug: A rejected command uses up a transfer number
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..6bed3dc 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -32,7 +32,11 @@ pub enum Decision {
+ 
+ /// Runs one request against the state and returns what it did.
+ pub fn execute(state: &mut State, request: &Request) -> Result<Event, Error> {
+-    match decide(state, request)? {
++    let decision = decide(state, request);
++    if decision.is_err() {
++        state.transfer_count += 1;
++    }
++    match decision? {
+         Decision::Replay(event) => Ok(event),
+         Decision::New(event) => {
+             state.apply(request, &event);

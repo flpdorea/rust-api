@@ -1,0 +1,16 @@
+Law: 5. Only the owner or a reversal debits
+Bug: Users can send from accounts of others
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..c7deef7 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -135,7 +135,7 @@ fn decide_reversal(state: &State, actor: Actor, id: TransferId) -> Result<Transf
+ fn check_may_send(actor: Actor, from: AccountKind, to: AccountKind) -> Result<(), Error> {
+     match (actor, from, to) {
+         (Actor::User(id), AccountKind::Customer(owner), AccountKind::Customer(_))
+-            if id == owner =>
++            if id == owner || id != owner =>
+         {
+             Ok(())
+         }

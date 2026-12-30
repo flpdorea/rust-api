@@ -1,0 +1,16 @@
+Law: 5. Only the owner or a reversal debits
+Bug: Users can reverse transfers
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..8e5544d 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -107,7 +107,7 @@ fn decide_transfer(
+ }
+ 
+ fn decide_reversal(state: &State, actor: Actor, id: TransferId) -> Result<Transfer, Error> {
+-    if !matches!(actor, Actor::Operator(_)) {
++    if !matches!(actor, Actor::Operator(_) | Actor::User(_)) {
+         return Err(Error::Forbidden);
+     }
+     let original = state.transfers.get(&id).ok_or(Error::TransferNotFound)?;

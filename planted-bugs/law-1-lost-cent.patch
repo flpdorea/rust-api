@@ -1,0 +1,19 @@
+Law: 1. Balances sum to zero
+Bug: The destination gets one unit too few when 50 or more move
+
+diff --git a/crates/core/src/execute.rs b/crates/core/src/execute.rs
+index 0eb1c82..51cd6e2 100644
+--- a/crates/core/src/execute.rs
++++ b/crates/core/src/execute.rs
+@@ -188,7 +188,10 @@ impl State {
+             Event::TransferPosted { id, transfer } => {
+                 assert_eq!(id.0, self.transfer_count, "the event was already applied");
+                 self.add_to_balance(transfer.source, -transfer.amount);
+-                self.add_to_balance(transfer.destination, transfer.amount);
++                self.add_to_balance(
++                    transfer.destination,
++                    transfer.amount - i64::from(transfer.amount >= 50),
++                );
+                 self.transfers.insert(*id, transfer.clone());
+                 self.transfer_count = next(self.transfer_count);
+             }
