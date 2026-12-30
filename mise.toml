@@ -16,12 +16,12 @@ description = "Format, lint and test the Rust workspace"
 depends = ["rust:fmt", "rust:clippy", "rust:test"]
 
 [tasks."check:lean"]
-description = "Build the Lean model and check the axioms it uses"
+description = "Build the Lean model and check its proofs"
 dir = "model"
 run = [
   "lake build --wfail",
-  "lake env lean --run scripts/AxiomCheck.lean Ledger",
-  "bash scripts/test-axiom-check.sh",
+  "bash scripts/check-proofs.sh Ledger",
+  "bash scripts/test-check-proofs.sh",
 ]
 
 [tasks.check]

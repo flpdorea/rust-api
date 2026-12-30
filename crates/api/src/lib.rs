@@ -10,7 +10,7 @@ pub fn build_app() -> Router {
 #[cfg(test)]
 mod tests {
     use axum::{
-        body::Body,
+        body::{Body, to_bytes},
         http::{Request, StatusCode},
     };
     use tower::ServiceExt;
@@ -22,5 +22,8 @@ mod tests {
         let request = Request::get("/health").body(Body::empty()).unwrap();
         let response = build_app().oneshot(request).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
+
+        let body = to_bytes(response.into_body(), 1024).await.unwrap();
+        assert_eq!(&body[..], b"ok");
     }
 }

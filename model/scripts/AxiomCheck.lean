@@ -4,6 +4,8 @@ import Lean
 Fails when a declaration depends on an axiom outside `allowed`. An unfinished
 proof counts too, because `sorry` is the axiom `sorryAx`.
 
+This does not re-check proofs. `check-proofs.sh` also runs `leanchecker` for that.
+
 Usage, after building the modules:
 
     lake env lean --run scripts/AxiomCheck.lean Ledger
@@ -29,15 +31,15 @@ def submodules (root : Name) : IO (Array Name) := do
   let files := (← dir.walkDir).filter (·.extension == some "lean")
   files.mapM fun file => moduleNameOfFileName file none
 
-unsafe def main (args : List String) : IO UInt32 := do
+def main (args : List String) : IO UInt32 := do
   if args.isEmpty then throw <| .userError "expected at least one module"
   initSearchPath (← findSysroot)
-  enableInitializersExecution
   let mut modules : Array Name := #[]
   for arg in args do
     modules := modules.push arg.toName ++ (← submodules arg.toName)
+  -- Extensions stay unloaded: loading them would run `initialize` blocks from
+  -- the modules under test, and one of those could end this process early.
   let env ← importModules (modules.map fun m => { module := m, importAll := true }) {}
-    (loadExts := true)
   let mut checked := 0
   let mut failed := false
   for module in modules do
