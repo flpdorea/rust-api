@@ -1,29 +1,32 @@
-//! The HTTP shell around the ledger core.
+//! The HTTP shell around the ledger. `docs/api.md` describes it for callers.
 
-use axum::{Router, routing::get};
+mod accounts;
+mod auth;
+mod error;
+mod extract;
+mod transfers;
+
+use std::sync::Arc;
+
+use axum::{
+    Router,
+    routing::{get, post},
+};
+use ledger_store::Store;
+
+pub use auth::create_token;
+use error::ApiError;
 
 /// Builds the router. The server and the tests both use it.
-pub fn build_app() -> Router {
-    Router::new().route("/health", get(|| async { "ok" }))
-}
-
-#[cfg(test)]
-mod tests {
-    use axum::{
-        body::{Body, to_bytes},
-        http::{Request, StatusCode},
-    };
-    use tower::ServiceExt;
-
-    use super::build_app;
-
-    #[tokio::test]
-    async fn health_returns_ok() {
-        let request = Request::get("/health").body(Body::empty()).unwrap();
-        let response = build_app().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-
-        let body = to_bytes(response.into_body(), 1024).await.unwrap();
-        assert_eq!(&body[..], b"ok");
-    }
+pub fn build_app(store: Arc<Store>) -> Router {
+    Router::new()
+        .route("/health", get(|| async { "ok" }))
+        .route("/accounts", post(accounts::open))
+        .route("/accounts/{id}", get(accounts::show))
+        .route("/accounts/{id}/entries", get(accounts::entries))
+        .route("/transfers", post(transfers::post))
+        .route("/transfers/{id}/reversal", post(transfers::reverse))
+        .fallback(|| async { ApiError::NotFound })
+        .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
+        .with_state(store)
 }

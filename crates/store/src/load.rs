@@ -1,12 +1,12 @@
 //! Reads from the ledger file.
 
 use ledger_core::{
-    Account, AccountId, AccountKind, Actor, Command, Currency, Event, Record, Request,
+    Account, AccountId, AccountKind, Actor, Command, Currency, Event, OperatorId, Record, Request,
     RequestedKind, State, Transfer, TransferId, UserId,
 };
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use crate::{Entry, error::StoreError};
+use crate::{Entry, TokenHash, error::StoreError};
 
 /// The kind and number that identify a caller in the `requests` table.
 pub fn actor_columns(actor: Actor) -> (&'static str, u32) {
@@ -211,4 +211,26 @@ fn command_of(event: &Event) -> Command {
 
 fn transfer_id(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<TransferId>> {
     Ok(row.get::<_, Option<u32>>(column)?.map(TransferId))
+}
+
+pub fn actor_for_token(
+    connection: &Connection,
+    hash: &TokenHash,
+) -> Result<Option<Actor>, StoreError> {
+    let row = connection
+        .prepare_cached("SELECT actor_kind, actor_id FROM tokens WHERE hash = ?")?
+        .query_row([hash], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
+        })
+        .optional()?;
+    match row {
+        None => Ok(None),
+        Some((kind, id)) => match kind.as_str() {
+            "user" => Ok(Some(Actor::User(UserId(id)))),
+            "operator" => Ok(Some(Actor::Operator(OperatorId(id)))),
+            _ => Err(StoreError::Inconsistent(
+                "a token has an unknown kind of actor",
+            )),
+        },
+    }
 }

@@ -16,12 +16,18 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ledger_core::{Account, AccountId, Decision, Request, TransferId, decide};
+use ledger_core::{Account, AccountId, Actor, Decision, Request, TransferId, decide};
 use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 
 pub use error::{ExecuteError, StoreError};
 
-const MIGRATIONS: [&str; 1] = [include_str!("../migrations/0001_ledger.sql")];
+const MIGRATIONS: [&str; 2] = [
+    include_str!("../migrations/0001_ledger.sql"),
+    include_str!("../migrations/0002_tokens.sql"),
+];
+
+/// The SHA-256 hash of an API token.
+pub type TokenHash = [u8; 32];
 
 /// One line of an account's history.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,6 +102,19 @@ impl Store {
     ) -> Result<Vec<Entry>, StoreError> {
         with(&self.reader, |connection| {
             load::entries(connection, account, after, limit)
+        })
+    }
+
+    /// Lets whoever holds the token act as `actor`.
+    pub fn add_token(&self, hash: &TokenHash, actor: Actor) -> Result<(), StoreError> {
+        with(&self.writer, |connection| {
+            save::token(connection, hash, actor)
+        })
+    }
+
+    pub fn actor_for_token(&self, hash: &TokenHash) -> Result<Option<Actor>, StoreError> {
+        with(&self.reader, |connection| {
+            load::actor_for_token(connection, hash)
         })
     }
 }

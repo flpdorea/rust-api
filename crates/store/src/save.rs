@@ -1,9 +1,9 @@
 //! Writes accepted requests to the ledger file.
 
-use ledger_core::{AccountId, AccountKind, Event, Request, State};
-use rusqlite::{Transaction, params};
+use ledger_core::{AccountId, AccountKind, Actor, Event, Request, State};
+use rusqlite::{Connection, Transaction, params};
 
-use crate::{error::StoreError, load::actor_columns};
+use crate::{TokenHash, error::StoreError, load::actor_columns};
 
 /// Saves an event. `state` is the state after it was applied.
 pub fn event(
@@ -69,5 +69,14 @@ fn save_balance(
     transaction
         .prepare_cached("UPDATE accounts SET balance = ? WHERE id = ?")?
         .execute(params![account.balance, id.0])?;
+    Ok(())
+}
+
+pub fn token(connection: &Connection, hash: &TokenHash, actor: Actor) -> Result<(), StoreError> {
+    let (actor_kind, actor_id) = actor_columns(actor);
+    connection.execute(
+        "INSERT INTO tokens (hash, actor_kind, actor_id) VALUES (?, ?, ?)",
+        params![hash, actor_kind, actor_id],
+    )?;
     Ok(())
 }

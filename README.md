@@ -16,8 +16,20 @@ The [milestone 1 spec](https://github.com/flpdorea/rust-api/issues/1) describes 
 ```bash
 mise install
 mise run check               # every check that CI runs
-cargo run -p ledger-api      # http://127.0.0.1:4600/health, or set PORT
 ```
+
+Create a token and start the server. It listens on localhost only, because it has no TLS:
+
+```bash
+cargo run -p ledger-api -- create-token operator 1
+cargo run -p ledger-api -- create-token user 1
+cargo run -p ledger-api -- serve     # port 4600, or set PORT
+```
+
+The ledger is kept in `ledger.db`, or in the file that `LEDGER_DATABASE` names.
+[`docs/api.md`](docs/api.md) describes the requests.
+
+## Checks
 
 `mise run check:lean` also fails when a proof in `model/Ledger/` uses `sorry` or an
 axiom other than `propext`, `Classical.choice` and `Quot.sound`, or when Lean's kernel
