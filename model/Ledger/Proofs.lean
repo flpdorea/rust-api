@@ -490,8 +490,42 @@ theorem acceptsExactlyValidCommands : AcceptsExactlyValidCommands := by
         grind
   · simp [execute, found, different]
 
+theorem remembersExactlyAcceptedCommands : RemembersExactlyAcceptedCommands := by
+  constructor
+  · intro state request record h
+    unfold State.findRecord at h
+    have matched := List.find?_some h
+    simp only [decide_eq_true_eq] at matched
+    exact ⟨List.mem_of_find?_eq_some h, matched⟩
+  · intro state request event fresh h
+    cases hd : decideCommand state request.actor request.command with
+    | error error => simp [execute, fresh, hd] at h
+    | ok new =>
+        obtain rfl : new = event := by simpa [execute, fresh, hd] using h
+        simp only [execute, fresh, hd]
+        cases new <;> rfl
+
+theorem hiddenAccountsLookMissing : HiddenAccountsLookMissing := by
+  intro state id key source destination amount request fresh positive distinct hidden
+  have h1 : ¬amount ≤ 0 := by omega
+  have : decideCommand state (.user id) (.postTransfer source destination amount)
+      = .error .accountNotFound := by
+    simp only [decideCommand, h1, distinct, ite_false]
+    cases ha : state.accounts[source]? with
+    | none => rfl
+    | some a =>
+        cases hb : state.accounts[destination]? with
+        | none => rfl
+        | some b =>
+            have : sendError (.user id) a.kind b.kind = some .accountNotFound := by
+              simp only [ha, hb, Option.some.injEq, exists_eq_left'] at hidden
+              cases hk : a.kind <;> cases hl : b.kind <;> simp_all [sendError]
+            simp only [this]
+  simp only [execute, fresh, request, this]
+
 theorem allLaws : AllLaws :=
   ⟨balancesSumToZero, customersNeverNegative, rejectionChangesNothing, retryChangesNothing,
-    onlyOwnerOrReversalDebits, reversalsAreExactAndUnique, acceptsExactlyValidCommands⟩
+    onlyOwnerOrReversalDebits, reversalsAreExactAndUnique, acceptsExactlyValidCommands,
+    remembersExactlyAcceptedCommands, hiddenAccountsLookMissing⟩
 
 end Ledger
