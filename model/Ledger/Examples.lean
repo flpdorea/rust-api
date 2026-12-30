@@ -47,12 +47,31 @@ def undone := anaPaysBob ++ [(admin, .reverseTransfer 1)]
 #guard lastError (setup ++ [(ana, .postTransfer 1 9 5)]) = some .accountNotFound
 #guard lastError (setup ++ [(bob, .postTransfer 1 2 5)]) = some .accountNotFound
 #guard lastError (setup ++ [(ana, .postTransfer 1 0 5)]) = some .accountNotFound
+-- The answer must not depend on what Ana has.
+#guard lastError (setup ++ [(bob, .postTransfer 1 2 101)]) = some .accountNotFound
+#guard lastError (setup ++ [(bob, .openAccount .customer "USD"), (bob, .postTransfer 1 3 5)])
+  = some .accountNotFound
 #guard lastError (setup ++ [(admin, .postTransfer 1 2 5)]) = some .forbidden
 #guard lastError (setup ++ [(ana, .openAccount .system "EUR")]) = some .forbidden
 #guard lastError (setup ++ [(admin, .openAccount .customer "EUR")]) = some .forbidden
 #guard lastError (setup ++ [(ana, .openAccount .customer "USD"), (ana, .postTransfer 1 3 5)])
   = some .currencyMismatch
 #guard lastError (setup ++ [(admin, .postTransfer 0 1 maxBalance)]) = some .overflow
+
+#guard minBalance = -2 ^ 63 ∧ maxBalance = 2 ^ 63 - 1
+
+-- Two callers can use the same key.
+#guard
+  let (state, _) := execute .empty ⟨ana, "k", .openAccount .customer "EUR"⟩
+  let (state, result) := execute state ⟨bob, "k", .openAccount .customer "EUR"⟩
+  state.accounts.length = 2 ∧ result matches .ok (.accountOpened 1 (.customer 2) "EUR")
+
+-- A rejected command is not remembered, so its key still works.
+#guard
+  let state := (runAll setup).1
+  let (state, first) := execute state ⟨bob, "k", .postTransfer 2 1 5⟩
+  let (_, second) := execute state ⟨bob, "k", .openAccount .customer "USD"⟩
+  first matches .error .insufficientFunds ∧ second matches .ok _
 
 -- A retry returns the first result, and another command under that key conflicts.
 #guard

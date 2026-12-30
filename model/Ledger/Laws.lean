@@ -109,7 +109,8 @@ def RetryChangesNothing : Prop :=
 /--
 **Law 5.** A customer account balance decreases only when its owner sends a
 transfer from it, or an operator reverses a transfer that it received. No request
-removes an account or changes its owner or currency.
+removes an account or changes its owner or currency. This is about reachable
+states, because an impossible one could hold a transfer with a negative amount.
 -/
 def OnlyOwnerOrReversalDebits : Prop :=
   ∀ state, Reachable state →
@@ -128,6 +129,8 @@ def OnlyOwnerOrReversalDebits : Prop :=
 /--
 **Law 6.** A reversal moves exactly the original amount in the opposite
 direction. A transfer is reversed at most once, and a reversal is never reversed.
+This is about reachable states, because an impossible one could already hold two
+reversals of one transfer.
 -/
 def ReversalsAreExactAndUnique : Prop :=
   ∀ state, Reachable state →
@@ -156,6 +159,36 @@ def AcceptsExactlyValidCommands : Prop :=
         record.request.command ≠ request.command →
           (execute state request).2 = .error .keyConflict
 
+/--
+**Law 8.** Keys are scoped to the caller, and only accepted commands are
+remembered. An answer from memory was stored for this caller and this key, and
+accepting a new command stores that command and nothing else.
+
+Law 7 leans on this one. Without it, a ledger could claim to remember every
+request, answer "accepted" and never do anything.
+-/
+def RemembersExactlyAcceptedCommands : Prop :=
+  (∀ (state : State) request record, state.findRecord request = some record →
+    record ∈ state.records
+    ∧ record.request.actor = request.actor
+    ∧ record.request.key = request.key)
+  ∧ ∀ (state : State) request event, state.findRecord request = none →
+      (execute state request).2 = .ok event →
+        (execute state request).1.records = state.records ++ [⟨request, event⟩]
+
+/--
+**Law 9.** A user cannot tell an account they may not use from a missing one.
+Sending from an account that is not theirs, or to a system account, gives
+"account not found" whatever the balance and currency are.
+-/
+def HiddenAccountsLookMissing : Prop :=
+  ∀ (state : State) id key (source destination : AccountId) amount,
+    let request : Request := ⟨.user id, key, .postTransfer source destination amount⟩
+    state.findRecord request = none → 0 < amount → source ≠ destination →
+      ((∃ account, state.accounts[source]? = some account ∧ account.kind ≠ .customer id)
+        ∨ (∃ account, state.accounts[destination]? = some account ∧ account.kind = .system)) →
+      (execute state request).2 = .error .accountNotFound
+
 /-- Every law. The build needs a proof of this, so no law can be left out. -/
 def AllLaws : Prop :=
   BalancesSumToZero
@@ -165,5 +198,7 @@ def AllLaws : Prop :=
   ∧ OnlyOwnerOrReversalDebits
   ∧ ReversalsAreExactAndUnique
   ∧ AcceptsExactlyValidCommands
+  ∧ RemembersExactlyAcceptedCommands
+  ∧ HiddenAccountsLookMissing
 
 end Ledger
