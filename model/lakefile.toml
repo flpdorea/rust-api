@@ -5,6 +5,11 @@ defaultTargets = ["Ledger"]
 name = "Ledger"
 globs = ["Ledger.*"]
 
+# Checks the built modules. See scripts/check-proofs.sh.
+[[lean_exe]]
+name = "axiom-check"
+root = "AxiomCheck"
+
 # Inputs for scripts/test-check-proofs.sh. Not part of the model.
 [[lean_lib]]
 name = "Fixtures"
