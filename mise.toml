@@ -21,6 +21,7 @@ dir = "model"
 run = [
   "lake build --wfail",
   "bash scripts/check-proofs.sh Ledger",
+  "lake env lean scripts/LawsProven.lean",
   "bash scripts/test-check-proofs.sh",
 ]
 
