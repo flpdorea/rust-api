@@ -4,6 +4,7 @@ A double-entry ledger API in Rust, with its rules modeled and proven in Lean 4.
 The [milestone 1 spec](https://github.com/flpdorea/rust-api/issues/1) describes the goal and the laws.
 
 - `crates/core`: the ledger rules, without HTTP or storage.
+- `crates/store`: keeps the ledger in SQLite, and asks the core to decide each request.
 - `crates/api`: the HTTP server.
 - `crates/testkit`: random requests and the Lean model as a process, for tests only.
 - `model`: the Lean model and its proofs. Start with the laws in `model/Ledger/Laws.lean`.
