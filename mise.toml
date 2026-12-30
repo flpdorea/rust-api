@@ -19,8 +19,14 @@ depends = ["rust:fmt", "rust:clippy", "rust:test"]
 description = "Build the Lean model and check its proofs"
 dir = "model"
 run = [
+<<<<<<< HEAD
   "lake build --wfail Ledger axiom-check",
   "bash scripts/check-proofs.sh Ledger Ledger.allLaws Ledger.AllLaws",
+=======
+  "lake build --wfail",
+  "bash scripts/check-proofs.sh Ledger",
+  "lake env lean scripts/LawsProven.lean",
+>>>>>>> origin/main
   "bash scripts/test-check-proofs.sh",
 ]
 
