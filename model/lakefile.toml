@@ -1,5 +1,5 @@
 name = "ledger"
-defaultTargets = ["Ledger"]
+defaultTargets = ["Ledger", "ledger-model"]
 
 [[lean_lib]]
 name = "Ledger"
@@ -14,3 +14,8 @@ root = "AxiomCheck"
 [[lean_lib]]
 name = "Fixtures"
 globs = ["Fixtures.+"]
+
+# The model as a process. The Rust tests compare against it.
+[[lean_exe]]
+name = "ledger-model"
+root = "Main"
