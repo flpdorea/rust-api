@@ -546,6 +546,8 @@ dependencies = [
  "getrandom",
  "ledger-core",
  "ledger-store",
+ "ledger-testkit",
+ "proptest",
  "serde",
  "serde_json",
  "sha2",
