@@ -5,7 +5,7 @@ The [milestone 1 spec](https://github.com/flpdorea/rust-api/issues/1) describes 
 
 - `crates/core`: the ledger rules, without HTTP or storage.
 - `crates/api`: the HTTP server.
-- `model`: the Lean model and its proofs.
+- `model`: the Lean model and its proofs. Start with the laws in `model/Ledger/Laws.lean`.
 
 ## Development
 
